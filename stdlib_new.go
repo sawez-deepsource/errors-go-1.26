@@ -1,19 +1,19 @@
 package go126demo
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"net/url"
 	"os"
-	"reflect"
 	"strconv"
 	"strings"
 )
 
 // ============================================================
-// Go 1.26 Feature: errors.AsType[T] — generic error unwrapping
+// Standard library patterns (standard Go syntax)
+// Go 1.26 features (errors.AsType, Buffer.Peek, reflect iterators)
+// are in features/ subpackage
 // ============================================================
 
 type NotFoundError struct {
@@ -32,77 +32,25 @@ func (e *PermissionError) Error() string {
 	return fmt.Sprintf("permission denied for user %s", e.User)
 }
 
-// GOOD: type-safe error unwrapping (Go 1.26)
-func HandleErrorNew(err error) string {
-	if nf, ok := errors.AsType[*NotFoundError](err); ok {
-		return fmt.Sprintf("Not found: %s", nf.Resource)
-	}
-	if pe, ok := errors.AsType[*PermissionError](err); ok {
-		return fmt.Sprintf("Permission denied: %s", pe.User)
-	}
-	return "unknown error"
-}
-
-// GOOD: old-style errors.As for comparison
+// Standard errors.As pattern (pre-1.26 style)
 func HandleErrorOld(err error) string {
 	var nf *NotFoundError
 	if errors.As(err, &nf) {
 		return fmt.Sprintf("Not found: %s", nf.Resource)
 	}
+	var pe *PermissionError
+	if errors.As(err, &pe) {
+		return fmt.Sprintf("Permission denied: %s", pe.User)
+	}
 	return "unknown"
 }
-
-// ============================================================
-// Go 1.26 Feature: bytes.Buffer.Peek
-// ============================================================
-
-// GOOD: Peek without consuming
-func PeekBuffer(data []byte) ([]byte, error) {
-	buf := bytes.NewBuffer(data)
-	peeked, err := buf.Peek(4)
-	if err != nil {
-		return nil, err
-	}
-	return peeked, nil
-}
-
-// ============================================================
-// Go 1.26 Feature: reflect iterator methods
-// ============================================================
-
-// GOOD: Range over struct fields (Go 1.26 reflect.Type.Fields)
-func StructFieldNames(v any) []string {
-	var names []string
-	typ := reflect.TypeOf(v)
-	if typ.Kind() == reflect.Ptr {
-		typ = typ.Elem()
-	}
-	for f := range typ.Fields() {
-		names = append(names, f.Name)
-	}
-	return names
-}
-
-// GOOD: Range over methods
-func MethodNames(v any) []string {
-	var names []string
-	typ := reflect.TypeOf(v)
-	for m := range typ.Methods() {
-		names = append(names, m.Name)
-	}
-	return names
-}
-
-// ============================================================
-// Go 1.26: Faster io.ReadAll (~2x faster, 50% less memory)
-// ============================================================
 
 func ReadAllDemo(r io.Reader) ([]byte, error) {
 	return io.ReadAll(r)
 }
 
 // -------------------------------------------------------
-// ISSUES: Bugs planted in stdlib context
+// ISSUES: Bugs for analyzer detection
 // -------------------------------------------------------
 
 // GO-W / SCC: Resource leak — file opened without Close
@@ -142,7 +90,7 @@ func BadErrorHandling(err error) {
 	}
 }
 
-// GO-W / SCC-SA5011: Nil check AFTER dereference (nil deref before check)
+// GO-W / SCC-SA5011: Nil check AFTER dereference
 func BadNilCheck(p *Person) string {
 	name := p.Name // BAD: dereference before nil check
 	if p == nil {
@@ -184,26 +132,18 @@ func HasElements(s []int) bool {
 	return len(s) > 0
 }
 
-// SCC-SA1005: Invalid first argument to exec.Command (shouldn't include spaces)
-// Commented out to avoid os/exec import but pattern shown:
-// exec.Command("ls -la /tmp")  // BAD: should be exec.Command("ls", "-la", "/tmp")
-
 // GO-W1022: Type assertion to the interface's own type (useless)
 func UselessTypeAssert(err error) string {
-	e := err.(error) // BAD: asserting error to error (already that type)
+	e := err.(error) // BAD: asserting error to error
 	return e.Error()
 }
 
 // RVV-A0001: Expression always evaluates to the same value
 func AlwaysFalse(f float64) bool {
-	return f != f // BAD: NaN check pattern, but flagged as always-false for non-NaN
+	return f != f // BAD: always false for non-NaN
 }
 
-// SCC-SA1008 / GO-W: Printf with dynamic format string (potential injection)
+// SCC-SA1008 / GO-W: Printf with dynamic format string
 func DynamicPrintf(userInput string) {
 	fmt.Printf(userInput) // BAD: user input as format string
 }
-
-// GO-W5002: Inappropriate key type in context.WithValue
-// Using string literal as key instead of custom type
-// context.WithValue(ctx, "userID", 42) // BAD: string key

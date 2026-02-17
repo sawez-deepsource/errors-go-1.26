@@ -13,8 +13,8 @@ func main() {
 	fmt.Println("=== Go 1.26 Demo Codebase ===")
 	fmt.Println()
 
-	// --- Go 1.26: new(expression) ---
-	fmt.Println("-- new(expression) --")
+	// --- Pointer creation ---
+	fmt.Println("-- Pointer creation --")
 	p := demo.NewInt(42)
 	fmt.Printf("NewInt(42) = %d\n", *p)
 	s := demo.NewString("hello 1.26")
@@ -35,37 +35,20 @@ func main() {
 	}
 	fmt.Println()
 
-	// --- Go 1.26: Self-referential generics ---
-	fmt.Println("-- Self-referential Generics --")
+	// --- Generics ---
+	fmt.Println("-- Generics --")
 	fmt.Println(demo.DemoGenerics())
 	fmt.Println()
 
-	// --- Go 1.26: errors.AsType[T] ---
-	fmt.Println("-- errors.AsType[T] --")
+	// --- Error handling ---
+	fmt.Println("-- Error handling --")
 	nfErr := &demo.NotFoundError{Resource: "user/123"}
-	fmt.Printf("HandleErrorNew(NotFound) = %s\n", demo.HandleErrorNew(nfErr))
 	fmt.Printf("HandleErrorOld(NotFound) = %s\n", demo.HandleErrorOld(nfErr))
 	permErr := &demo.PermissionError{User: "bob"}
-	fmt.Printf("HandleErrorNew(Permission) = %s\n", demo.HandleErrorNew(permErr))
+	fmt.Printf("HandleErrorOld(Permission) = %s\n", demo.HandleErrorOld(permErr))
 	fmt.Println()
 
-	// --- Go 1.26: bytes.Buffer.Peek ---
-	fmt.Println("-- bytes.Buffer.Peek --")
-	peeked, err := demo.PeekBuffer([]byte("Go 1.26 is here!"))
-	if err != nil {
-		fmt.Printf("PeekBuffer error: %v\n", err)
-	} else {
-		fmt.Printf("PeekBuffer first 4 bytes = %q\n", string(peeked))
-	}
-	fmt.Println()
-
-	// --- Go 1.26: reflect iterators ---
-	fmt.Println("-- reflect.Type.Fields / Methods --")
-	fields := demo.StructFieldNames(demo.Person{})
-	fmt.Printf("Person fields: %v\n", fields)
-	fmt.Println()
-
-	// --- io.ReadAll (faster in 1.26) ---
+	// --- io.ReadAll ---
 	fmt.Println("-- io.ReadAll --")
 	data, err = demo.ReadAllDemo(strings.NewReader("fast reader in 1.26"))
 	if err != nil {
@@ -91,8 +74,8 @@ func main() {
 	}
 	fmt.Println()
 
-	// --- Misc patterns ---
-	fmt.Println("-- Misc patterns --")
+	// --- Patterns ---
+	fmt.Println("-- Patterns --")
 	fmt.Printf("GoodStringCompare(\"GO\", \"go\") = %v\n", demo.GoodStringCompare("GO", "go"))
 	fmt.Printf("AcceptAnythingModern(3.14) = %s\n", demo.AcceptAnythingModern(3.14))
 	result, err := demo.NakedReturn(5, 10)

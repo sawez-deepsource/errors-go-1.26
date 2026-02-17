@@ -3,26 +3,9 @@ package go126demo
 import "fmt"
 
 // ============================================================
-// Go 1.26 Feature: Self-Referential Generic Type Constraints
+// Generics patterns (standard Go 1.18+ syntax)
+// Self-referential generics (Go 1.26) are in features/ subpackage
 // ============================================================
-
-// GOOD: F-bounded polymorphism — type constrains itself
-type Adder[A Adder[A]] interface {
-	Add(A) A
-}
-
-// GOOD: Ordered constraint referencing itself
-type Ordered[T Ordered[T]] interface {
-	Less(T) bool
-}
-
-// GOOD: Builder pattern with self-referential constraint
-type Builder[B Builder[B]] interface {
-	WithName(string) B
-	Build() string
-}
-
-// Concrete types implementing self-referential interfaces
 
 type Vec2D struct {
 	X, Y float64
@@ -44,63 +27,29 @@ func (v Vec3D) Add(other Vec3D) Vec3D {
 	return Vec3D{X: v.X + other.X, Y: v.Y + other.Y, Z: v.Z + other.Z}
 }
 
-type SortedInt int
-
-func (s SortedInt) Less(other SortedInt) bool {
-	return s < other
+// Standard generic functions (compatible with Go 1.18+)
+type Numeric interface {
+	~int | ~int64 | ~float64
 }
 
-// GOOD: Generic function with self-referential constraint
-func Sum[A Adder[A]](items ...A) A {
-	var result A
+func SumSlice[T Numeric](items []T) T {
+	var result T
 	for _, item := range items {
-		result = result.Add(item)
+		result += item
 	}
 	return result
-}
-
-// GOOD: Generic sort with self-referential Ordered constraint
-func IsSorted[T Ordered[T]](items []T) bool {
-	for i := 1; i < len(items); i++ {
-		if items[i].Less(items[i-1]) {
-			return false
-		}
-	}
-	return true
-}
-
-// GOOD: Generic min using Ordered
-func Min[T Ordered[T]](a, b T) T {
-	if a.Less(b) {
-		return a
-	}
-	return b
-}
-
-// HTMLBuilder implementing Builder constraint
-type HTMLBuilder struct {
-	name string
-}
-
-func (h HTMLBuilder) WithName(name string) HTMLBuilder {
-	h.name = name
-	return h
-}
-
-func (h HTMLBuilder) Build() string {
-	return fmt.Sprintf("<div>%s</div>", h.name)
 }
 
 func DemoGenerics() string {
 	v1 := Vec2D{1, 2}
 	v2 := Vec2D{3, 4}
 	v3 := Vec2D{5, 6}
-	result := Sum(v1, v2, v3)
+	result := v1.Add(v2).Add(v3)
 	return fmt.Sprintf("Sum: (%f, %f)", result.X, result.Y)
 }
 
 // -------------------------------------------------------
-// ISSUES: Bugs planted in self-referential generics context
+// ISSUES: Bugs for analyzer detection
 // -------------------------------------------------------
 
 // VET / SCC-SA4020: Unreachable code after return
@@ -157,7 +106,7 @@ func IsSpecialVec(v Vec2D) bool {
 	return v.X > 0 && v.Y > 0 || v.X > 0 && v.Y > 0 // BAD: duplicate expression
 }
 
-// GO-W5009: Negative zero constant (Go constants can't express -0.0)
+// GO-W5009: Negative zero constant
 func NegativeZeroVec() Vec2D {
 	return Vec2D{X: -0.0, Y: -0.0} // BAD: -0.0 is just 0.0 as a constant
 }

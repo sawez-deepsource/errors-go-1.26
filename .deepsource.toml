@@ -1,8 +1,15 @@
 version = 1
 
+test_patterns = [
+  "**/*_test.go"
+]
+
 [[analyzers]]
 name = "go"
 enabled = true
 
   [analyzers.meta]
   import_root = "go126demo"
+  dependencies_vendored = false
+  cgo_enabled = false
+  cyclomatic_complexity_threshold = "low"

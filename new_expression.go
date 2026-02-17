@@ -7,7 +7,8 @@ import (
 )
 
 // ============================================================
-// Go 1.26 Feature: new(expression) — creates pointer to value
+// Pointer creation patterns (Go 1.26 adds new(expression),
+// but this file uses standard syntax for analyzer compatibility)
 // ============================================================
 
 type Person struct {
@@ -21,24 +22,19 @@ type Config struct {
 	Label   *string `json:"label"`
 }
 
-// GOOD: new(expression) with literal values
-func NewInt(v int) *int {
-	return new(v)
-}
+func intPtr(v int) *int          { return &v }
+func strPtr(v string) *string    { return &v }
+func boolPtr(v bool) *bool       { return &v }
 
-func NewString(s string) *string {
-	return new(s)
-}
+func NewInt(v int) *int       { return intPtr(v) }
+func NewString(s string) *string { return strPtr(s) }
+func NewBool(b bool) *bool    { return boolPtr(b) }
 
-func NewBool(b bool) *bool {
-	return new(b)
-}
-
-// GOOD: new(expression) with computed value
 func PersonJSON(name string, born time.Time) ([]byte, error) {
+	age := yearsSince(born)
 	return json.Marshal(Person{
 		Name: name,
-		Age:  new(yearsSince(born)),
+		Age:  &age,
 	})
 }
 
@@ -46,34 +42,34 @@ func yearsSince(t time.Time) int {
 	return int(time.Since(t).Hours() / 8760)
 }
 
-// GOOD: new(expression) with struct literal
 func NewPersonDirect() *Person {
-	return new(Person{Name: "Alice", Age: new(30)})
+	age := 30
+	return &Person{Name: "Alice", Age: &age}
 }
 
-// GOOD: new(expression) for optional config fields
 func DefaultConfig() *Config {
 	return &Config{
-		Debug:   new(false),
-		Timeout: new(30),
-		Label:   new("default"),
+		Debug:   boolPtr(false),
+		Timeout: intPtr(30),
+		Label:   strPtr("default"),
 	}
 }
 
 // -------------------------------------------------------
-// ISSUES: Bugs planted in new(expression) context
+// ISSUES: Bugs for analyzer detection
 // -------------------------------------------------------
 
 // GO-W1029 / SCC: Unused parameter 'unused'
 func NewIntIgnored(v int, unused string) *int {
-	return new(v)
+	return intPtr(v)
 }
 
-// GSC-G104 / GO-W: Error return value ignored with _ (discarded error)
+// GSC-G104 / GO-W: Error return value ignored with _
 func PersonJSONBad(name string, born time.Time) []byte {
+	age := yearsSince(born)
 	data, _ := json.Marshal(Person{
 		Name: name,
-		Age:  new(yearsSince(born)),
+		Age:  &age,
 	})
 	return data
 }
@@ -82,43 +78,43 @@ func PersonJSONBad(name string, born time.Time) []byte {
 func NewSliceBad() *[]int {
 	len := 10
 	s := make([]int, len)
-	return new(s)
+	return &s
 }
 
-// GO-W6001 / SCC-SA1019: string(int) gives character, not digit string
+// GO-W6001: string(int) gives character, not digit string
 func NewStringFromInt(n int) *string {
 	s := string(n) // BAD: string(65) = "A", not "65"
-	return new(s)
+	return &s
 }
 
 // SCC-SA1004: Suspiciously small untyped constant in time.Sleep
 func NewWithDelay(v int) *int {
 	time.Sleep(5) // BAD: sleeps 5 nanoseconds, not 5 seconds
-	return new(v)
+	return intPtr(v)
 }
 
 // GO-W5008: Integer division of literals results in zero
 func NewFraction() *float64 {
 	val := float64(2 / 3) // BAD: 2/3 = 0 in integer division
-	return new(val)
+	return &val
 }
 
 // SCC-SA1006: Identical expressions on both sides of boolean operator
 func NewConditional(x int) *bool {
 	result := x > 0 || x > 0 // BAD: duplicate condition
-	return new(result)
+	return &result
 }
 
 // VET-V0002: Useless self-assignment
 func NewPersonCopy(p Person) *Person {
 	p.Name = p.Name // BAD: useless self-assignment
-	return new(p)
+	return &p
 }
 
-// fmt.Sprintf inside fmt.Errorf (GO-W / SCC)
+// SCC / GO-W: fmt.Sprintf inside fmt.Errorf (redundant wrapping)
 func ValidateAge(age int) (*int, error) {
 	if age < 0 {
 		return nil, fmt.Errorf(fmt.Sprintf("invalid age: %d", age)) // BAD: unnecessary Sprintf
 	}
-	return new(age), nil
+	return intPtr(age), nil
 }
